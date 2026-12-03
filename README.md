@@ -1,8 +1,17 @@
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
 
-# Tiny Tapeout Verilog Project Template
+# Philippine flag waving: micro tile
 
-- [Read the documentation for project](docs/info.md)
+A waving Philippine flag on a VGA monitor, for the **GF180MCU micro tile** (clk, rst_n, 8 inputs, 8 outputs).
+This is the micro-tile version of the earlier 1x2 design: the bitmap ROM, sine table and bouncing logic are replaced
+by a stylised 64x32-block flag drawn with comparators and a travelling wave, now with shading (2 bits per colour), a sun with rays centred in the white triangle and five-point stars. A second micro project, the PILIPINAS
+text, is the other half of the original design. Discord: `alexandercoabad_25756`.
+
+- [Datasheet](docs/info.md), `src/project.v` (one file, `tt_um_alexandercoabad_flag_micro`)
+- `test/`: `make -B` checks VGA timing and every pixel of two frames against a Python model
+- Estimated size: about 7,000 um2 of standard cells (yosys estimate scaled from the previous version's 5,800 um2; v2 is about 23 % larger) against a micro tile of 151 x 67 um (10,076 um2 die). Check the utilisation in the GDS action summary.
+
+![Flag](docs/flag_preview.png)
 
 ## What is Tiny Tapeout?
 
