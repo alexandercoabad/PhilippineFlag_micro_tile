@@ -6,8 +6,8 @@
  * A micro tile has clk, rst_n, ui_in[7:0], uo_out[7:0] only (no uio, no ena) and is about 9 % of a 1x2 tile,
  * so the 128x64 bitmap ROM of the original design is replaced by a flag built from a few comparators.
  * The flag is 128 x 64 cells of 2 x 2 pixels (256 x 128 pixels, a quarter of the old 512 x 256 flag, centred on the screen):
- * blue / red field, white triangle, gold sun with eight rays and three five-point stars. Columns of 2 pixels move up and
- * down (up to 8 pixels, single-pixel steps) with a travelling wave that is tapering to the hoist (flat for the first 96 pixels).
+ * blue / red field, white triangle, gold sun with eight rays and three five-point stars. Columns of 4 pixels move up and
+ * down (up to 4 cells = 8 pixels, one cell steps) with a travelling wave that is flat near the hoist and grows smoothly towards the free end.
  * Built to be small: synchronous reset shared with the counter clears, the frame counter is folded into the wave's column counter,
  * and the wave is not pipelined (no displacement register: the whole picture is computed from hx and registered once at the outputs).
  *
@@ -35,90 +35,74 @@ module tt_um_alexandercoabad_flag_micro (
     wire clr = hmax | ~rst_n;                                             // reset reuses the line-end clear: no per-flop reset logic
     wire [9:0] hn = clr ? 10'd0 : hx + 10'd1;                            // next hx
 
-    // Wave phase: the phase of the 2-pixel column that hx is in is held in wc. wc counts up once per 2-pixel column (128 per line,
-    // so it is back where it started at the next line), and on one line below the flag it counts 126 extra columns: +126 = -2 per
-    // frame, so the wave travels to the right by two columns (4 pixels) per frame, a period (256 pixels) in 64 frames.
+    // Wave phase: the phase of the 4-pixel column that hx is in is held in wc. wc counts up once per flag column (64 per line,
+    // so it is back where it started at the next line), and on one line below the flag it counts 63 extra columns: +63 = -1 per
+    // frame, so the wave travels to the right by one column (4 pixels) per frame, a period (256 pixels) in 64 frames.
     // No frame counter and no adder: the frame counter is folded into the column counter.
-    reg [6:0] wc;
+    reg [5:0] wc;
     wire extra   = (vy == 10'd256) & ~ui_in[0];
-    wire col_inc = hx[0] & ((~hx[9] & ~hx[8]) | (extra & ~hx[9] & ~(&hx[8:2])));   // hx < 256, or < 508 on the extra line
+    wire col_inc = (hx[1:0] == 2'd3) & ((~hx[9] & ~hx[8]) | (extra & ~hx[9] & ~(&hx[8:2])));   // hx < 256, or < 508 on the extra line
 
     always @(posedge clk) begin                                           // synchronous reset: rst_n must be low for a few clocks
         hx <= hn;
         vy <= (clr & (vmax | ~rst_n)) ? 10'd0 : vy + {9'd0, hmax};
-        wc <= rst_n ? wc + {6'd0, col_inc} : 7'd0;
+        wc <= rst_n ? wc + {5'd0, col_inc} : 6'd0;
     end
 
     // ---------------------------------------------------------------- wave (stage 1)
-    // phase: 128 columns of 2 pixels = one period across the flag; sine of amplitude 8 pixels as sign + magnitude (quarter-wave table),
-    // so the cloth moves in single-pixel steps and neighbouring columns never differ by more than one pixel
-    wire [6:0] ph = wc;
-    wire [4:0] k  = ph[5] ? ~ph[4:0] : ph[4:0];           // 0..31 distance from the zero crossing side of the sine
+    // phase: 64 columns of 4 pixels = one period across the flag; sine of amplitude 4 cells as sign + magnitude (quarter-wave table)
+    wire [5:0] ph = wc;
+    wire [3:0] k  = ph[4] ? ~ph[3:0] : ph[3:0];           // 0..15 distance from the zero crossing side of the sine
 
-    reg [3:0] mag;                                        // round(8 * sin((k + 0.5) * pi / 64))
+    reg [2:0] mag;                                        // round(4 * sin((k + 0.5) * pi / 32))
     always @(*) begin
         case (k)
-            5'd0: mag = 4'd0;
-            5'd1: mag = 4'd1;
-            5'd2: mag = 4'd1;
-            5'd3: mag = 4'd1;
-            5'd4: mag = 4'd2;
-            5'd5: mag = 4'd2;
-            5'd6: mag = 4'd3;
-            5'd7: mag = 4'd3;
-            5'd8: mag = 4'd3;
-            5'd9: mag = 4'd4;
-            5'd10: mag = 4'd4;
-            5'd11: mag = 4'd4;
-            5'd12: mag = 4'd5;
-            5'd13: mag = 4'd5;
-            5'd14: mag = 4'd5;
-            5'd15: mag = 4'd6;
-            5'd16: mag = 4'd6;
-            5'd17: mag = 4'd6;
-            5'd18: mag = 4'd6;
-            5'd19: mag = 4'd7;
-            5'd20: mag = 4'd7;
-            5'd21: mag = 4'd7;
-            5'd22: mag = 4'd7;
-            5'd23: mag = 4'd7;
-            5'd24: mag = 4'd7;
-            5'd25: mag = 4'd8;
-            5'd26: mag = 4'd8;
-            5'd27: mag = 4'd8;
-            5'd28: mag = 4'd8;
-            5'd29: mag = 4'd8;
-            5'd30: mag = 4'd8;
-            5'd31: mag = 4'd8;
+            4'd0: mag = 3'd0;
+            4'd1: mag = 3'd1;
+            4'd2: mag = 3'd1;
+            4'd3: mag = 3'd1;
+            4'd4: mag = 3'd2;
+            4'd5: mag = 3'd2;
+            4'd6: mag = 3'd2;
+            4'd7: mag = 3'd3;
+            4'd8: mag = 3'd3;
+            4'd9: mag = 3'd3;
+            4'd10: mag = 3'd3;
+            4'd11: mag = 3'd4;
+            4'd12: mag = 3'd4;
+            4'd13: mag = 3'd4;
+            4'd14: mag = 3'd4;
+            4'd15: mag = 3'd4;
         endcase
     end
 
-    // taper (hx / 16 = 0..5: flat, so the sun, rays and stars stay undistorted; then 1/4, 1/2, 3/4 of the amplitude, full from
-    // hx = 144), in steps small enough that neighbouring columns never differ by more than two pixels
-    wire [3:0] zn = hx[7:4];
-    reg  [3:0] magt;
+    // taper: flat for hx < 96 (the sun, rays and stars stay undistorted), then a ceiling on the amplitude that rises by one cell every
+    // 32 pixels (hx = 96..223) and is out of the way from hx = 224. The sine and the ceiling both change by at most one cell per column,
+    // so neighbouring columns never differ by more than one cell anywhere on the flag, taper included (no kink in the middle).
+    reg [2:0] lim;
     always @(*) begin
-        case (zn)
-            4'd0, 4'd1, 4'd2, 4'd3, 4'd4, 4'd5: magt = 4'd0;
-            4'd6:  magt = {2'b00, mag[3:2]};                              // 1/4
-            4'd7:  magt = {1'b0, mag[3:1]};                               // 1/2
-            4'd8:  magt = {2'b00, mag[3:2]} + {1'b0, mag[3:1]};           // 3/4
-            default: magt = mag;
+        case (hx[7:5])
+            3'd3:       lim = 3'd1;
+            3'd4:       lim = 3'd2;
+            3'd5:       lim = 3'd3;
+            3'd6, 3'd7: lim = 3'd4;
+            default:    lim = 3'd0;
         endcase
     end
-    wire [4:0] dsp  = ph[6] ? (5'd8 - {1'b0, magt}) : (5'd8 + {1'b0, magt});   // 0..16, 8 = no displacement
+    wire [2:0] magt = (mag > lim) ? lim : mag;
+    wire [3:0] dsp  = ph[5] ? (4'd4 - {1'b0, magt}) : (4'd4 + {1'b0, magt});   // 0..8, 4 = no displacement
+
+    wire [3:0] dsp_r = dsp;                            // not registered: the wave is computed from hx itself, so it is already aligned
 
     // ---------------------------------------------------------------- flag (stage 2)
-    // r = flag row in pixels (0..127 when inside; vy >= 256 is blanked). The cloth is drawn in cells of 2 x 2 pixels, but it is
-    // placed with single-pixel precision, and the white triangle's edge is exact to the pixel.
-    wire [8:0] r  = {1'b0, vy[7:0]} - {4'd0, dsp};
-    wire       in = ~hx[9] & ~hx[8] & ~vy[9] & ~vy[8] & ~r[8] & ~r[7];
-    wire [6:0] fx = hx[7:1];                           // 0..127 (cells)
-    wire [5:0] fy = r[6:1];                            // 0..63  (cells)
+    wire [6:0] u  = vy[7:1] - {3'd0, dsp_r};          // flag row, 0..63 when inside (vy >= 256 is blanked)
+    wire       in = ~hx[9] & ~hx[8] & ~vy[9] & ~vy[8] & ~u[6];
+    wire [6:0] fx = hx[7:1];                           // 0..127
+    wire [5:0] fy = u[5:0];                            // 0..63
 
-    // white triangle: hx < 2 * min(r, 127 - r)
-    wire [5:0] ap     = r[6] ? ~r[5:0] : r[5:0];
-    wire       in_tri = (hx[7:0] < {ap, 1'b0});
+    // white triangle: fx < 2 * min(fy, 63 - fy)
+    wire [4:0] a      = fy[5] ? ~fy[4:0] : fy[4:0];
+    wire       in_tri = (fx[6:1] < {1'b0, a});
 
     // sun and rays share one 32 x 32 cell window at fx 4..35, fy 16..47 (centre 40 pixels from the hoist, on the middle line: the
     // centroid of the white triangle). dx, dy = distance of the cell from the centre of the window in cells,

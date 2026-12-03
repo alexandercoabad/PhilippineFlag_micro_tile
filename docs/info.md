@@ -15,11 +15,10 @@ logic are gone. The flag is drawn by a few comparators, **small and finely detai
 - a **gold sun at the centroid of the white triangle** (centre 40 pixels from the hoist, on the middle line): a round disc (12 cells across)
   with **eight thin rays** attached to it (four straight, 2 cells wide, four diagonal 2 x 2 blocks) and **three five-point stars** (16 x 16 pixels, 8 x 8 cells): two in the
   corners of the hoist side and one near the apex;
-- a **wave**: columns of 2 pixels move up and down by up to 8 pixels in **single-pixel steps** (neighbouring columns differ by at most one pixel
-  away from the taper), following a sine with one period across the flag that travels to the right by 4 pixels per frame (a period in 64 frames).
-  The cloth is flat for the first 96 pixels (so the sun, rays and stars are never distorted), then the amplitude grows in quarter steps
-  (1/4, 1/2, 3/4) and is full from 144 pixels on;
-- the flag is placed with single-pixel precision (the 2 x 2 pixel cells move one pixel at a time) and the **white triangle's edge is exact to the pixel**.
+- a **wave**: columns of 4 pixels move up and down by up to 4 cells (8 pixels) in one-cell steps, following a sine with one period across
+  the flag that travels to the right by 4 pixels per frame (a period in 64 frames). The cloth is flat for the first 96 pixels (so the sun,
+  rays and stars are never distorted); from there a ceiling on the amplitude rises one cell every 32 pixels (full from 224 pixels on), so
+  neighbouring columns never differ by more than one cell and the middle of the flag has no kink.
 
 The timing generator counts `hx` = 0..799 and `vy` = 0..524. `hx` = 0 is the left edge of the flag (screen x = 192) and
 `vy` = 0 is screen line 168, so no offset logic is needed; hsync is low for `hx` = 464..559 and vsync for `vy` = 322..323.
