@@ -9,7 +9,7 @@ text, is the other half of the original design. Discord: `alexandercoabad_25756`
 
 - [Datasheet](docs/info.md), `src/project.v` (one file, `tt_um_alexandercoabad_flag_micro`)
 - `test/`: `make -B` checks VGA timing and every pixel of two frames against a Python model
-- Estimated size: about 6,900 um2 of standard cells (yosys estimate scaled from the previous version's 5,800 um2; about 19 % larger) against a micro tile of 151 x 67 um (10,076 um2 die). Check the utilisation in the GDS action summary.
+- Estimated size: about 1,960 (yosys/sky130 estimate; the version that failed with 115 % utilisation was 2,670 and the first flag micro tile 1,849). Check the utilisation in the GDS summary.
 
 ![Flag](docs/flag_preview.png)
 
