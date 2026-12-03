@@ -11,7 +11,14 @@ text, is the other half of the original design. Discord: `alexandercoabad_25756`
 - `test/`: `make -B` checks VGA timing and every pixel of two frames against a Python model
 - Estimated size: about 1,960 (yosys/sky130 estimate; the version that failed with 115 % utilisation was 2,670 and the first flag micro tile 1,849). Check the utilisation in the GDS summary.
 
-![Flag](docs/flag_preview.png)
+<img width="856" height="548" alt="image" src="https://github.com/user-attachments/assets/716809d2-6d30-4203-a944-6a76fdb2e8c4" />
+
+# Layout
+<img width="2758" height="1262" alt="image" src="https://github.com/user-attachments/assets/9ebb319b-eb05-42f5-9ec8-5f155a969464" />
+
+Link to 3D viewer: https://gds-viewer.tinytapeout.com/?model=https://alexandercoabad.github.io/PhilippineFlag_micro_tile/tinytapeout.oas&pdk=gf180mcuD
+
+
 
 ## What is Tiny Tapeout?
 
