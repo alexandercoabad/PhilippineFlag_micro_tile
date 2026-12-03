@@ -8,7 +8,8 @@
  * The flag is 128 x 64 cells of 2 x 2 pixels (256 x 128 pixels, a quarter of the old 512 x 256 flag, centred on the screen):
  * blue / red field, white triangle, gold sun with eight rays and three five-point stars. Columns of 4 pixels move up and
  * down (up to 4 cells = 8 pixels, one cell steps) with a travelling wave that is flat near the hoist.
- * Built to be small: synchronous reset shared with the counter clears, and the frame counter is folded into the wave's column counter.
+ * Built to be small: synchronous reset shared with the counter clears, the frame counter is folded into the wave's column counter,
+ * and the wave is not pipelined (no displacement register: the whole picture is computed from hx and registered once at the outputs).
  *
  * uo_out = {hsync, B, G, R, vsync, B, G, R}  (Tiny VGA PMOD, both bits of each colour equal)
  * ui_in[0] = 1 freezes the wave.
@@ -32,16 +33,15 @@ module tt_um_alexandercoabad_flag_micro (
     wire hmax = hx[9] & hx[8] & hx[4] & hx[3] & hx[2] & hx[1] & hx[0];   // hx == 799 (only value <= 799 with these bits set)
     wire vmax = vy[9] & vy[3] & vy[2];                                    // vy == 524 (likewise)
     wire clr = hmax | ~rst_n;                                             // reset reuses the line-end clear: no per-flop reset logic
-    wire [9:0] hn = clr ? 10'd0 : hx + 10'd1;                            // next hx: the wave is computed one clock ahead so that its
-                                                                          // column edges line up with the pixels (no 1-pixel sliver)
+    wire [9:0] hn = clr ? 10'd0 : hx + 10'd1;                            // next hx
 
-    // Wave phase: the phase of the 4-pixel column that hn is in is held in wc. wc counts up once per flag column (64 per line,
+    // Wave phase: the phase of the 4-pixel column that hx is in is held in wc. wc counts up once per flag column (64 per line,
     // so it is back where it started at the next line), and on one line below the flag it counts 63 extra columns: +63 = -1 per
     // frame, so the wave travels to the right by one column (4 pixels) per frame, a period (256 pixels) in 64 frames.
     // No frame counter and no adder: the frame counter is folded into the column counter.
     reg [5:0] wc;
     wire extra   = (vy == 10'd256) & ~ui_in[0];
-    wire col_inc = (hx[1:0] == 2'd2) & ((~hx[9] & ~hx[8]) | (extra & ~hx[9] & ~(&hx[8:2])));   // hx < 256, or < 508 on the extra line
+    wire col_inc = (hx[1:0] == 2'd3) & ((~hx[9] & ~hx[8]) | (extra & ~hx[9] & ~(&hx[8:2])));   // hx < 256, or < 508 on the extra line
 
     always @(posedge clk) begin                                           // synchronous reset: rst_n must be low for a few clocks
         hx <= hn;
@@ -77,13 +77,12 @@ module tt_um_alexandercoabad_flag_micro (
     end
 
     // taper: flat for hn < 96 (sun, rays and the stars stay undistorted), half amplitude for 96..127, then full
-    wire still = ~hn[8] & ~hn[7] & ~(hn[6] & hn[5]);
-    wire half  = ~hn[8] & ~hn[7];
+    wire still = ~hx[7] & ~(hx[6] & hx[5]);
+    wire half  = ~hx[7];
     wire [2:0] magt = still ? 3'd0 : half ? {1'b0, mag[2:1]} : mag;
     wire [3:0] dsp  = ph[5] ? (4'd4 - {1'b0, magt}) : (4'd4 + {1'b0, magt});   // 0..8, 4 = no displacement
 
-    reg [3:0] dsp_r;
-    always @(posedge clk) dsp_r <= dsp;
+    wire [3:0] dsp_r = dsp;                            // not registered: the wave is computed from hx itself, so it is already aligned
 
     // ---------------------------------------------------------------- flag (stage 2)
     wire [6:0] u  = vy[7:1] - {3'd0, dsp_r};          // flag row, 0..63 when inside (vy >= 256 is blanked)
@@ -113,18 +112,19 @@ module tt_um_alexandercoabad_flag_micro (
     wire st3  = (fx[6:3] == 4'd5) & ((fy[5:2] == 4'd7) | (fy[5:2] == 4'd8));
     wire [2:0] sr = {~fy[2], fy[1:0]};
     wire [2:0] sc = fx[2:0];
-    reg  [7:0] srow;
+    reg  [3:0] srow;                                   // left half of the (mirror-symmetric) star, bit 3 = outer column
     always @(*) begin
         case (sr)
-            3'd0, 3'd1: srow = 8'b00011000;
-            3'd2:       srow = 8'b11111111;
-            3'd3:       srow = 8'b01111110;
-            3'd4, 3'd5: srow = 8'b00111100;
-            3'd6:       srow = 8'b01100110;
-            default:    srow = 8'b01000010;
+            3'd0, 3'd1: srow = 4'b0001;
+            3'd2:       srow = 4'b1111;
+            3'd3:       srow = 4'b0111;
+            3'd4, 3'd5: srow = 4'b0011;
+            3'd6:       srow = 4'b0110;
+            default:    srow = 4'b0100;
         endcase
     end
-    wire star = (st12 | st3) & srow[~sc];
+    wire [1:0] scm = sc[2] ? ~sc[1:0] : sc[1:0];
+    wire star = (st12 | st3) & srow[~scm];
 
     wire gold  = sun | star | ray_s | ray_d;
 
