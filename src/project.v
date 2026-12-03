@@ -7,7 +7,7 @@
  * so the 128x64 bitmap ROM of the original design is replaced by a flag built from a few comparators.
  * The flag is 128 x 64 cells of 2 x 2 pixels (256 x 128 pixels, a quarter of the old 512 x 256 flag, centred on the screen):
  * blue / red field, white triangle, gold sun with eight rays and three five-point stars. Columns of 4 pixels move up and
- * down (up to 4 cells = 8 pixels, one cell steps) with a travelling wave that is flat near the hoist.
+ * down (up to 6 pixels, one pixel steps) with a travelling wave that is flat near the hoist.
  * Built to be small: synchronous reset shared with the counter clears, the frame counter is folded into the wave's column counter,
  * and the wave is not pipelined (no displacement register: the whole picture is computed from hx and registered once at the outputs).
  *
@@ -54,39 +54,39 @@ module tt_um_alexandercoabad_flag_micro (
     wire [5:0] ph = wc;
     wire [3:0] k  = ph[4] ? ~ph[3:0] : ph[3:0];           // 0..15 distance from the zero crossing side of the sine
 
-    reg [2:0] mag;                                        // round(4 * sin((k + 0.5) * pi / 32))
+    reg [3:0] mag;
     always @(*) begin
         case (k)
-            4'd0: mag = 3'd0;
-            4'd1: mag = 3'd1;
-            4'd2: mag = 3'd1;
-            4'd3: mag = 3'd1;
-            4'd4: mag = 3'd2;
-            4'd5: mag = 3'd2;
-            4'd6: mag = 3'd2;
-            4'd7: mag = 3'd3;
-            4'd8: mag = 3'd3;
-            4'd9: mag = 3'd3;
-            4'd10: mag = 3'd3;
-            4'd11: mag = 3'd4;
-            4'd12: mag = 3'd4;
-            4'd13: mag = 3'd4;
-            4'd14: mag = 3'd4;
-            4'd15: mag = 3'd4;
+            4'd0: mag = 4'd0;
+            4'd1: mag = 4'd1;
+            4'd2: mag = 4'd1;
+            4'd3: mag = 4'd2;
+            4'd4: mag = 4'd3;
+            4'd5: mag = 4'd3;
+            4'd6: mag = 4'd4;
+            4'd7: mag = 4'd4;
+            4'd8: mag = 4'd4;
+            4'd9: mag = 4'd5;
+            4'd10: mag = 4'd5;
+            4'd11: mag = 4'd5;
+            4'd12: mag = 4'd6;
+            4'd13: mag = 4'd6;
+            4'd14: mag = 4'd6;
+            4'd15: mag = 4'd6;
         endcase
     end
 
-    // taper: flat for hn < 96 (sun, rays and the stars stay undistorted), half amplitude for 96..127, then full
-    wire still = ~hx[7] & ~(hx[6] & hx[5]);
-    wire half  = ~hx[7];
-    wire [2:0] magt = still ? 3'd0 : half ? {1'b0, mag[2:1]} : mag;
-    wire [3:0] dsp  = ph[5] ? (4'd4 - {1'b0, magt}) : (4'd4 + {1'b0, magt});   // 0..8, 4 = no displacement
-
-    wire [3:0] dsp_r = dsp;                            // not registered: the wave is computed from hx itself, so it is already aligned
+    // taper: flat for hx < 96 (sun, rays and the stars stay undistorted), then the amplitude is limited to 2, 4 and 8 pixels in
+    // bands of 32 pixels (so the cloth never steps by more than 2 pixels where it is clipped)
+    wire [3:0] lim  = hx[7] ? (hx[6] ? 4'd8 : hx[5] ? 4'd8 : 4'd4) : (hx[6] & hx[5]) ? 4'd2 : 4'd0;   // hx 96..127: 2, 128..159: 4, 160..: 8
+    wire [3:0] magt = (mag > lim) ? lim : mag;
+    wire [4:0] dsp  = ph[5] ? (5'd8 - {1'b0, magt}) : (5'd8 + {1'b0, magt});   // 0..16 pixels, 8 = no displacement
+    wire [4:0] dsp_r = dsp;                            // not registered: the wave is computed from hx itself, so it is already aligned
 
     // ---------------------------------------------------------------- flag (stage 2)
-    wire [6:0] u  = vy[7:1] - {3'd0, dsp_r};          // flag row, 0..63 when inside (vy >= 256 is blanked)
-    wire       in = ~hx[9] & ~hx[8] & ~vy[9] & ~vy[8] & ~u[6];
+    wire [8:0] vp = {1'b0, vy[7:0]} - {4'd0, dsp_r};  // displaced line in pixels (bit 8 set = above the flag)
+    wire [6:0] u  = vp[7:1];                           // flag row, 0..63 when inside (vy >= 256 is blanked)
+    wire       in = ~hx[9] & ~hx[8] & ~vy[9] & ~vy[8] & ~vp[8] & ~u[6];
     wire [6:0] fx = hx[7:1];                           // 0..127
     wire [5:0] fy = u[5:0];                            // 0..63
 
