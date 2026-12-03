@@ -12,12 +12,13 @@ logic are gone. The flag is drawn by a few comparators:
 
 - a stylised flag of **64 x 32 blocks**, each block 8 x 8 pixels (512 x 256 pixels, centred on the screen);
 - blue upper half, red lower half and a white triangle at the hoist;
-- a **gold sun in the middle of the white triangle** (octagon, centre 128 pixels from the hoist) with **eight rays** (four
-  straight, four diagonal), and **three five-point stars** (32 x 32 pixels, 8 x 8 cells of 4 pixels) at 48, 48 and 208 pixels
-  from the hoist: the sun is exactly halfway between the stars on the centre line;
+- a **gold sun at the centroid of the white triangle** (octagon, centre 80 pixels from the hoist and on the middle line; the
+  triangle's corners are (0,0), (0,256) and (240,128)) with **eight rays** (four straight, four diagonal), and **three
+  five-point stars** (32 x 32 pixels, 8 x 8 cells of 4 pixels): two in the corners of the hoist side (centres 16 pixels from the hoist, 32 pixels from the top and bottom edges) and one near the apex (centre 176 pixels from the hoist);
 - a **wave**: each 16-pixel column moves up or down by up to 2 blocks (16 pixels) following a sine that travels to the
-  right by one step every two frames. The cloth is flat for the first 224 pixels (so the sun, rays and stars are never distorted),
-  waves with half amplitude for the next 64 pixels and with full amplitude after that;
+  right by one step every two frames. The cloth is flat for the first 192 pixels (so the sun, rays and stars are never distorted),
+  waves with half amplitude for the next 64 pixels and with full amplitude after that. The wave is computed one clock ahead
+  of the pixel, so the column edges have no one-pixel sliver;
 - **shading**: the outputs have 2 bits per colour (levels 0, 85, 170, 255). Lit cloth is full brightness; one 128-pixel
   fold per wave period (around the zero crossing that slopes away from the light) is drawn at level 170. The blue field is
   (0, 85, 255) lit and (0, 0, 170) in the fold.

@@ -30,16 +30,15 @@ SHADE = {BLUE: BLUE_D, RED: RED_D, WHITE: WHITE_D, GOLD: GOLD_D}
 STAR = [0b00011000, 0b00011000, 0b11111111, 0b01111110, 0b00111100, 0b00111100, 0b01100110, 0b01000010]
 
 
-def wave(hx_prev, frame):
-    """(displacement in blocks 0..4 with 2 = none, dark) for the column seen one clock earlier"""
+def wave(hx, frame):
+    """(displacement in blocks 0..4 with 2 = none, dark) for column hx (the RTL computes it one clock ahead)"""
     t = ((-frame) & 63) >> 1
-    ph = ((hx_prev >> 4) & 31) + t & 31
+    ph = ((hx >> 4) & 31) + t & 31
     k = (~ph & 7) if (ph >> 3) & 1 else ph & 7
     mag = 2 if k >= 4 else (1 if k >= 1 else 0)
-    q = (hx_prev >> 5) & 15                       # taper: flat below 224 pixels, half amplitude below 288, then full
-    magt = 0 if q < 7 else ((mag >> 1) if q < 9 else mag)
+    magt = 0 if hx < 192 else ((mag >> 1) if hx < 256 else mag)    # taper: flat below 192 pixels, half amplitude below 256, then full
     disp = 2 - magt if (ph >> 4) & 1 else 2 + magt
-    dark = bool(((ph >> 3) ^ (ph >> 4)) & 1) and ((ph >> 2) & 1) == ((ph >> 3) & 1) and q >= 7 and hx_prev != 799
+    dark = bool(((ph >> 3) ^ (ph >> 4)) & 1) and ((ph >> 2) & 1) == ((ph >> 3) & 1) and hx >= 192
     return disp, dark
 
 
@@ -47,7 +46,7 @@ def flag_pixel(hx, vy, frame):
     """colour levels (r, g, b) at counter position hx, vy of the given frame"""
     if hx >= 512:
         return BLACK
-    disp, dark = wave((hx - 1) % H_TOTAL, frame)
+    disp, dark = wave(hx, frame)
     u = ((vy >> 3) - disp) & 127
     if (u >> 5) != 0:
         return BLACK
@@ -55,20 +54,19 @@ def flag_pixel(hx, vy, frame):
     a = (~fy & 15) if fy >> 4 else fy & 15
     tri = (fx >> 1) < a
     sun = False
-    if (fx >> 2) in (3, 4) and ((fy >> 2) in (3, 4)):
-        lx = (fx + 4) & 7                                   # local column 0..7 of the sun block fx 12..19
+    if 6 <= fx <= 13 and ((fy >> 2) in (3, 4)):
+        lx = (fx + 2) & 7                                   # local column 0..7 of the sun block fx 6..13
         ax = (lx & 3) if (lx >> 2) & 1 else (~lx & 3)
         ay = (~fy & 3) if (fy >> 2) & 1 else (fy & 3)
         sun = ax + ay <= 4
     h2, sub = hx >> 2, (vy >> 2) & 1
-    ray_v = h2 in (31, 32) and (9 <= fy <= 10 or 21 <= fy <= 22)
-    ray_h = fx in (9, 10, 21, 22) and ((fy == 15 and sub) or (fy == 16 and not sub))
-    ray_d = fy in (11, 20) and fx in (11, 20)
+    ray_v = h2 in (19, 20) and (9 <= fy <= 10 or 21 <= fy <= 22)
+    ray_h = fx in (3, 4, 15, 16) and ((fy == 15 and sub) or (fy == 16 and not sub))
+    ray_d = fy in (11, 20) and fx in (5, 14)
     star = False
-    if (fx >> 2) == 1 and (fy >> 2) in (1, 6):
-        star = STAR[((fy & 3) << 1) | sub] >> (7 - (((fx & 3) << 1) | ((hx >> 2) & 1))) & 1
-    elif (fx >> 2) == 6 and (fy >> 1) in (7, 8):
-        star = STAR[(((fy >> 1) & 1 ^ 1) << 2 | (fy & 1) << 1 | sub)] >> (7 - (((fx & 3) << 1) | ((hx >> 2) & 1))) & 1
+    if ((fx >> 2) == 0 and (fy >> 1) in (1, 2, 13, 14)) or ((fx >> 2) == 5 and (fy >> 1) in (7, 8)):
+        row = ((((fy >> 1) & 1) ^ 1) << 2) | ((fy & 1) << 1) | sub
+        star = STAR[row] >> (7 - (((fx & 3) << 1) | ((hx >> 2) & 1))) & 1
     if sun or star or ray_v or ray_h or ray_d:
         c = GOLD
     elif tri:
