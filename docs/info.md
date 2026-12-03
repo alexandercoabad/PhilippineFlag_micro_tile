@@ -8,24 +8,21 @@ A Philippine flag that waves, on a standard VGA monitor (640x480 at 60 Hz, 25.17
 
 This is the **micro-tile version** of the earlier 1x2 "Philippine flag waving" design. A micro tile is only about 9 % of
 a 1x2 tile and has just `clk`, `rst_n`, `ui_in` and `uo_out`, so the 128x64 bitmap ROM, the sine table and the bouncing
-logic are gone. The flag is drawn by a few comparators:
+logic are gone. The flag is drawn by a few comparators, **small and finely detailed**:
 
-- a stylised flag of **64 x 32 blocks**, each block 8 x 8 pixels (512 x 256 pixels, centred on the screen);
-- blue upper half, red lower half and a white triangle at the hoist;
-- a **gold sun at the centroid of the white triangle** (octagon, centre 80 pixels from the hoist and on the middle line; the
-  triangle's corners are (0,0), (0,256) and (240,128)) with **eight rays** (four straight, four diagonal), and **three
-  five-point stars** (32 x 32 pixels, 8 x 8 cells of 4 pixels): two in the corners of the hoist side (centres 16 pixels from the hoist, 32 pixels from the top and bottom edges) and one near the apex (centre 176 pixels from the hoist);
-- a **wave**: each 16-pixel column moves up or down by up to 2 blocks (16 pixels) following a sine that travels to the
-  right by one step every two frames. The cloth is flat for the first 192 pixels (so the sun, rays and stars are never distorted),
-  waves with half amplitude for the next 64 pixels and with full amplitude after that. The wave is computed one clock ahead
-  of the pixel, so the column edges have no one-pixel sliver;
-- **shading**: the outputs have 2 bits per colour (levels 0, 85, 170, 255). Lit cloth is full brightness; one 128-pixel
-  fold per wave period (around the zero crossing that slopes away from the light) is drawn at level 170. The blue field is
-  (0, 85, 255) lit and (0, 0, 170) in the fold.
+- the flag is **128 x 64 cells of 2 x 2 pixels** (256 x 128 pixels, centred on the screen: x = 192..447, y about 176..303);
+- blue upper half, red lower half and a white triangle at the hoist (apex 124 pixels from the hoist);
+- a **gold sun at the centroid of the white triangle** (centre 40 pixels from the hoist, on the middle line): a 16-cell octagon
+  with **eight rays** (four straight, four diagonal) and **three five-point stars** (16 x 16 pixels, 8 x 8 cells): two in the
+  corners of the hoist side and one near the apex;
+- a **wave**: each 4-pixel column moves up or down by up to 4 cells (8 pixels), in steps of one cell (2 pixels), following a sine
+  with one period across the flag that travels to the right by one column per frame (a period in 64 frames). The cloth is flat for
+  the first 96 pixels (so the sun, rays and stars are never distorted), waves with half amplitude for the next 32 pixels and with full
+  amplitude after that. The wave is computed one clock ahead of the pixel, so the column edges have no one-pixel sliver.
 
-The timing generator counts `hx` = 0..799 and `vy` = 0..524. `hx` = 0 is the left edge of the flag, so no horizontal
-offset logic is needed; hsync is low for `hx` = 592..687 and vsync for `vy` = 394..395. The colour outputs are registered,
-so everything is delayed by the same one clock.
+The timing generator counts `hx` = 0..799 and `vy` = 0..524. `hx` = 0 is the left edge of the flag (screen x = 192) and
+`vy` = 0 is screen line 168, so no offset logic is needed; hsync is low for `hx` = 464..559 and vsync for `vy` = 322..323.
+The colour outputs are registered, so everything is delayed by the same one clock.
 
 ## How to test
 

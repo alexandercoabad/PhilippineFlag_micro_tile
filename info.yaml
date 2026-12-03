@@ -4,7 +4,7 @@ project:
   title:        "Philippine flag waving (micro tile)"      # Project title
   author:       "Alexander Co Abad"      # Your name
   discord:      "alexandercoabad_25756"      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "A waving, shaded Philippine flag on a VGA monitor in a GF180 micro tile: 64x32 flag with sun, rays and five-point stars, no ROM"      # One line description of what your project does
+  description:  "A small, finely drawn waving Philippine flag (256x128 pixels, 2-pixel cells) on a VGA monitor in a GF180 micro tile: sun with rays, five-point stars, no ROM"      # One line description of what your project does
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     25175000       # Clock frequency in Hz (or 0 if not applicable)
 

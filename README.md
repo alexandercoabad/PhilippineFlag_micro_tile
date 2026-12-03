@@ -4,12 +4,12 @@
 
 A waving Philippine flag on a VGA monitor, for the **GF180MCU micro tile** (clk, rst_n, 8 inputs, 8 outputs).
 This is the micro-tile version of the earlier 1x2 design: the bitmap ROM, sine table and bouncing logic are replaced
-by a stylised 64x32-block flag drawn with comparators and a travelling wave, now with shading (2 bits per colour), a sun with rays centred in the white triangle and five-point stars. A second micro project, the PILIPINAS
+by a small (256 x 128 pixel), finely drawn flag (2-pixel cells) with a sun and rays centred in the white triangle, five-point stars and a smooth travelling wave. A second micro project, the PILIPINAS
 text, is the other half of the original design. Discord: `alexandercoabad_25756`.
 
 - [Datasheet](docs/info.md), `src/project.v` (one file, `tt_um_alexandercoabad_flag_micro`)
 - `test/`: `make -B` checks VGA timing and every pixel of two frames against a Python model
-- Estimated size: about 6,900 um2 of standard cells (yosys estimate scaled from the previous version's 5,800 um2; v2 is about 18 % larger) against a micro tile of 151 x 67 um (10,076 um2 die). Check the utilisation in the GDS action summary.
+- Estimated size: about 6,900 um2 of standard cells (yosys estimate scaled from the previous version's 5,800 um2; about 19 % larger) against a micro tile of 151 x 67 um (10,076 um2 die). Check the utilisation in the GDS action summary.
 
 ![Flag](docs/flag_preview.png)
 

@@ -4,17 +4,17 @@
  *
  * Philippine flag waving, VGA 640x480 @ 60 Hz, for the Tiny Tapeout micro tile (GF180MCU).
  * A micro tile has clk, rst_n, ui_in[7:0], uo_out[7:0] only (no uio, no ena) and is about 9 % of a 1x2 tile,
- * so the 128x64 bitmap ROM of the original design is replaced by a stylised 64x32 flag built from
- * a few comparators:  blue / red field, white triangle, gold sun with eight rays and three five-point stars, drawn with
- * 8x8-pixel blocks (stars and ray widths use 4-pixel steps), 512x256 pixels. The columns of the flag move up and down with a
- * travelling wave that is pinned at the hoist, and the cloth is shaded: the side of each wave that faces away is darker.
+ * so the 128x64 bitmap ROM of the original design is replaced by a flag built from a few comparators.
+ * The flag is 128 x 64 cells of 2 x 2 pixels (256 x 128 pixels, a quarter of the old 512 x 256 flag, centred on the screen):
+ * blue / red field, white triangle, gold sun with eight rays and three five-point stars. Columns of 4 pixels move up and
+ * down (up to 4 cells = 8 pixels, one cell steps) with a travelling wave that is flat near the hoist.
  *
- * uo_out = {hsync, B0, G0, R0, vsync, B1, G1, R1}  (Tiny VGA PMOD, 2 bits per colour = 4 levels: 0, 85, 170, 255)
+ * uo_out = {hsync, B, G, R, vsync, B, G, R}  (Tiny VGA PMOD, both bits of each colour equal)
  * ui_in[0] = 1 freezes the wave.
  *
- * Counter origin: hx = 0 is the left edge of the flag, so the flag needs no horizontal offset logic.
- * hx counts 0..799, the sync pulse is at hx = 592..687 and the visible area at hx = 736..799, 0..575.
- * vy counts 0..524, the flag is at vy ~ 0..288, vsync at vy = 394, 395, the visible area is vy = 429..524, 0..383.
+ * Counter origin: hx = 0 is the left edge of the flag (screen x = 192), vy = 0 is screen line 168 (the flag's nominal top is
+ * at vy = 8, the wave moves it by up to 8 lines either way). hx counts 0..799, hsync is low at hx = 464..559, the visible
+ * area is hx = 608..799, 0..447. vy counts 0..524, vsync is low at vy = 322, 323, the visible area is vy = 357..524, 0..311.
  */
 
 `default_nettype none
@@ -33,7 +33,8 @@ module tt_um_alexandercoabad_flag_micro (
     wire [9:0] hn = hmax ? 10'd0 : hx + 10'd1;                           // next hx: the wave is computed one clock ahead so that its
                                                                           // column edges line up with the pixels (no 1-pixel sliver)
 
-    // wave phase: one step every two frames (frame counter, decrementing so the wave travels to the right)
+    // wave phase: one 4-pixel column per frame (frame counter, decrementing so the wave travels to the right):
+    // one period (256 pixels, the width of the flag) per 64 frames
     reg [5:0] ft;
     wire frame_end = hmax & vmax & ~ui_in[0];
 
@@ -50,60 +51,69 @@ module tt_um_alexandercoabad_flag_micro (
     end
 
     // ---------------------------------------------------------------- wave (stage 1)
-    // phase: 16-pixel columns plus time; sine of amplitude 2 rows as sign + magnitude, tapered towards the hoist (no wave at all in the first 192 pixels)
-    wire [4:0] ph   = hn[8:4] + ft[5:1];
-    wire [2:0] k    = ph[3] ? ~ph[2:0] : ph[2:0];                 // 0..7 distance from the crest side of the sine
-    wire [1:0] mag  = k[2] ? 2'd2 : (k[1] | k[0]) ? 2'd1 : 2'd0;   // 0,1,1,1,2,2,2,2
-    // taper: flat for hx < 192 (sun, rays and the stars stay undistorted), half amplitude for 192..255, then full
-    wire still = ~hn[8] & ~(hn[7] & hn[6]);                       // hn < 192
-    wire half  = ~hn[8];                                          // hn < 256
-    wire [1:0] magt = still ? 2'd0 : half ? {1'b0, mag[1]} : mag;
-    wire [2:0] dsp  = ph[4] ? (3'd2 - {1'b0, magt}) : (3'd2 + {1'b0, magt});   // 0..4, 2 = no displacement
+    // phase: 64 columns of 4 pixels = one period across the flag; sine of amplitude 4 cells as sign + magnitude (quarter-wave table)
+    wire [5:0] ph = hn[7:2] + ft;
+    wire [3:0] k  = ph[4] ? ~ph[3:0] : ph[3:0];           // 0..15 distance from the zero crossing side of the sine
 
-    // shade: one dark fold per wave period, 8 columns (128 pixels) wide around the zero crossing that slopes away from the light;
-    // no shading at the hoist where the cloth is flat
-    wire neg  = ph[3] ^ ph[4];
-    wire dk   = neg & (ph[2] == ph[3]) & ~still;
-
-    reg [2:0] dsp_r;
-    reg       dark_r;
-    always @(posedge clk) begin
-        dsp_r  <= dsp;
-        dark_r <= dk;
+    reg [2:0] mag;                                        // round(4 * sin((k + 0.5) * pi / 32))
+    always @(*) begin
+        case (k)
+            4'd0: mag = 3'd0;
+            4'd1: mag = 3'd1;
+            4'd2: mag = 3'd1;
+            4'd3: mag = 3'd1;
+            4'd4: mag = 3'd2;
+            4'd5: mag = 3'd2;
+            4'd6: mag = 3'd2;
+            4'd7: mag = 3'd3;
+            4'd8: mag = 3'd3;
+            4'd9: mag = 3'd3;
+            4'd10: mag = 3'd3;
+            4'd11: mag = 3'd4;
+            4'd12: mag = 3'd4;
+            4'd13: mag = 3'd4;
+            4'd14: mag = 3'd4;
+            4'd15: mag = 3'd4;
+        endcase
     end
 
+    // taper: flat for hn < 96 (sun, rays and the stars stay undistorted), half amplitude for 96..127, then full
+    wire still = ~hn[8] & ~hn[7] & ~(hn[6] & hn[5]);
+    wire half  = ~hn[8] & ~hn[7];
+    wire [2:0] magt = still ? 3'd0 : half ? {1'b0, mag[2:1]} : mag;
+    wire [3:0] dsp  = ph[5] ? (4'd4 - {1'b0, magt}) : (4'd4 + {1'b0, magt});   // 0..8, 4 = no displacement
+
+    reg [3:0] dsp_r;
+    always @(posedge clk) dsp_r <= dsp;
+
     // ---------------------------------------------------------------- flag (stage 2)
-    wire [6:0] u  = vy[9:3] - {4'd0, dsp_r};          // flag row + 32 * (0: inside)
-    wire       in = ~hx[9] & (u[6:5] == 2'b00);
-    wire [5:0] fx = hx[8:3];                           // 0..63
-    wire [4:0] fy = u[4:0];                            // 0..31
+    wire [6:0] u  = vy[7:1] - {3'd0, dsp_r};          // flag row, 0..63 when inside (vy >= 256 is blanked)
+    wire       in = ~hx[9] & ~hx[8] & ~vy[9] & ~vy[8] & ~u[6];
+    wire [6:0] fx = hx[7:1];                           // 0..127
+    wire [5:0] fy = u[5:0];                            // 0..63
 
-    // white triangle: fx < 2 * min(fy, 31 - fy)
-    wire [3:0] a   = fy[4] ? ~fy[3:0] : fy[3:0];
-    wire       in_tri = (fx[5:1] < {1'b0, a});
+    // white triangle: fx < 2 * min(fy, 63 - fy)
+    wire [4:0] a      = fy[5] ? ~fy[4:0] : fy[4:0];
+    wire       in_tri = (fx[6:1] < {1'b0, a});
 
-    // sun: 8x8 block at fx 6..13, fy 12..19 (centre x = 80, y = 128 pixels: the centroid of the white triangle, whose corners are
-    // (0,0), (0,256) and (240,128)), octagon (|dx| + |dy| <= 4 in block-centred units)
-    wire       sun_win = ((fx[5:1] >= 5'd3) & (fx[5:1] <= 5'd6)) & ((fy[4:2] == 3'd3) | (fy[4:2] == 3'd4));
-    wire [2:0] lx = fx[2:0] + 3'd2;                               // column inside the sun block: fx 6..13 = 0..7
-    wire [1:0] ax = lx[2] ? lx[1:0] : ~lx[1:0];
-    wire [1:0] ay = fy[2] ? ~fy[1:0] : fy[1:0];
-    wire       sun = sun_win & ~((ax[1] & ax[0] & ay[1]) | (ax[1] & ay[1] & ay[0]));
+    // sun and rays share one 32 x 32 cell window at fx 4..35, fy 16..47 (centre 40 pixels from the hoist, on the middle line: the
+    // centroid of the white triangle). dx, dy = distance of the cell from the centre of the window in cells,
+    // 0 (the two middle cells) .. 15 (the edge).
+    wire       win = ((fx[6:2] >= 5'd1) & (fx[6:2] <= 5'd8)) & (fy[5] ^ fy[4]);
+    wire [2:0] wxh = fx[4:2] - 3'd1;                   // wx = fx - 4 (0..31) = {wxh, fx[1:0]}
+    wire [3:0] dx  = wxh[2] ? {wxh[1:0], fx[1:0]} : ~{wxh[1:0], fx[1:0]};
+    wire [3:0] dy  = fy[4] ? ~fy[3:0] : fy[3:0];       // wy = fy - 16 = {~fy[4], fy[3:0]}
+    wire       sun = win & ~dx[3] & ~dy[3] & (({1'b0, dx[2:0]} + {1'b0, dy[2:0]}) <= 4'd11);   // octagon, 16 cells across
+    wire       ray_s = win & (((dx[3:1] == 3'd0) & (dy >= 4'd10) & (dy <= 4'd13)) |           // vertical rays, 2 wide, 4 long
+                              ((dy[3:1] == 3'd0) & (dx >= 4'd10) & (dx <= 4'd13)));           // horizontal rays
+    wire       ray_d = win & (dx[3:1] == 3'd4) & (dy[3:1] == 3'd4);                            // four 2 x 2 diagonal blocks
 
-    // sun rays: four straight rays 8 pixels wide (4-pixel steps) and four diagonal blocks
-    wire [6:0] h2  = hx[8:2];
-    wire ray_v = ((h2 == 7'd19) | (h2 == 7'd20)) & (((fy >= 5'd9) & (fy <= 5'd10)) | ((fy >= 5'd21) & (fy <= 5'd22)));
-    wire ray_h = ((fx == 6'd3) | (fx == 6'd4) | (fx == 6'd15) | (fx == 6'd16)) & (((fy == 5'd15) & vy[2]) | ((fy == 5'd16) & ~vy[2]));
-    wire ray_d = ((fy == 5'd11) | (fy == 5'd20)) & ((fx == 6'd5) | (fx == 6'd14));
-
-    // three five-point stars, 8 x 8 cells of 4 pixels: two at the hoist corners, one near the apex of the triangle
-    // every star window is 4 blocks tall and starts on an even row, so its row cell is {~fy[1], fy[0], vy[2]}:
-    // hoist stars at fx 0..3 with fy 2..5 and 26..29 (the first rows where the white triangle is 4 blocks wide, in the corners),
-    // apex star at fx 20..23 with fy 14..17 (centred on the middle line)
-    wire st12 = (fx[5:2] == 4'd0) & ((fy[4:1] == 4'd1) | (fy[4:1] == 4'd2) | (fy[4:1] == 4'd13) | (fy[4:1] == 4'd14));
-    wire st3  = (fx[5:2] == 4'd5) & ((fy[4:1] == 4'd7) | (fy[4:1] == 4'd8));
-    wire [2:0] sr = {~fy[1], fy[0], vy[2]};
-    wire [2:0] sc = {fx[1:0], hx[2]};
+    // three five-point stars, 8 x 8 cells. Every window starts on a row = 4 mod 8, so the row cell is {~fy[2], fy[1:0]}:
+    // hoist stars at fx 0..7 with fy 4..11 and 52..59 (in the corners), apex star at fx 40..47 with fy 28..35 (middle line)
+    wire st12 = (fx[6:3] == 4'd0) & ((fy[5:2] == 4'd1) | (fy[5:2] == 4'd2) | (fy[5:2] == 4'd13) | (fy[5:2] == 4'd14));
+    wire st3  = (fx[6:3] == 4'd5) & ((fy[5:2] == 4'd7) | (fy[5:2] == 4'd8));
+    wire [2:0] sr = {~fy[2], fy[1:0]};
+    wire [2:0] sc = fx[2:0];
     reg  [7:0] srow;
     always @(*) begin
         case (sr)
@@ -117,28 +127,23 @@ module tt_um_alexandercoabad_flag_micro (
     end
     wire star = (st12 | st3) & srow[~sc];
 
-    wire gold  = sun | star | ray_v | ray_h | ray_d;
+    wire gold  = sun | star | ray_s | ray_d;
 
-    wire bluef = in & ~gold & ~in_tri & ~fy[4];                   // plain blue field
-    wire red   = in & (gold | in_tri | fy[4]);                    // gold = R+G, white = all, red field
+    wire red   = in & (gold | in_tri | fy[5]);                    // gold = R+G, white = all, red field
     wire green = in & (gold | in_tri);
-    wire blue  = in & (~gold & (in_tri | ~fy[4]));                // white or blue field
+    wire blue  = in & (~gold & (in_tri | ~fy[5]));                // white or blue field
 
     // ---------------------------------------------------------------- outputs (registered)
-    // levels: lit = 3 (255), dark = 2 (170); the blue field has a little green (1 = 85) when lit: (0,85,255) / (0,0,170)
-    reg r1_r, r0_r, g1_r, g0_r, b1_r, b0_r, hs_r, vs_r;
+    reg r_r, g_r, b_r, hs_r, vs_r;
     always @(posedge clk) begin
-        r1_r <= red;
-        r0_r <= red & ~dark_r;
-        g1_r <= green;
-        g0_r <= (green | bluef) & ~dark_r;
-        b1_r <= blue;
-        b0_r <= blue & ~dark_r;
-        hs_r <= ~((hx >= 10'd592) & (hx <= 10'd687));
-        vs_r <= ~(vy[9:1] == 9'd197);                      // vy = 394, 395
+        r_r  <= red;
+        g_r  <= green;
+        b_r  <= blue;
+        hs_r <= ~((hx >= 10'd464) & (hx <= 10'd559));
+        vs_r <= ~(vy[9:1] == 9'd161);                      // vy = 322, 323
     end
 
-    assign uo_out = {hs_r, b0_r, g0_r, r0_r, vs_r, b1_r, g1_r, r1_r};
+    assign uo_out = {hs_r, b_r, g_r, r_r, vs_r, b_r, g_r, r_r};
 
     wire _unused = &{ui_in[7:1], 1'b0};
 

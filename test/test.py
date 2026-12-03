@@ -1,12 +1,13 @@
 # SPDX-FileCopyrightText: © 2026 Alexander Co Abad
 # SPDX-License-Identifier: Apache-2.0
-"""Philippine flag waving (micro tile): VGA timing and the whole flag picture, RTL and gate level.
+"""Philippine flag waving (micro tile, 256 x 128 flag): VGA timing and the whole flag picture, RTL and gate level.
 
 Everything is derived from the output pins. After reset the counters start at 0, so the first
 vsync pulse is at a known clock, and the flag lines follow it: `flag_pixel` below is the picture
-specified in docs/info.md (64x32 blocks of 8x8 pixels, wave of amplitude 2 blocks tapering to the hoist).
+specified in docs/info.md (128x64 cells of 2x2 pixels, wave of amplitude 4 cells tapering to the hoist).
 """
 
+import math
 import os
 
 import cocotb
@@ -14,71 +15,62 @@ from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, FallingEdge
 
 H_TOTAL, V_TOTAL = 800, 525
-HS_LOW = (592, 687)        # hx range where hsync is low (hx = 0 is the left edge of the flag)
-VS_LOW = (394, 395)        # vy range where vsync is low
-FLAG_LINES = 300           # vy = 0 .. 299 contain the flag (wave included)
+HS_LOW = (464, 559)        # hx range where hsync is low (hx = 0 is the left edge of the flag, screen x = 192)
+VS_LOW = (322, 323)        # vy range where vsync is low (vy = 0 is screen line 168)
+FLAG_LINES = 312           # vy = 0 .. 311 are the visible lines below the top of the picture (the flag is in vy = 0 .. 143)
+TO_FRAME = V_TOTAL - VS_LOW[0]    # lines from the vsync fall to vy = 0 of the next frame
 
-# colour levels per channel 0..3 (= 0, 85, 170, 255): (r, g, b), lit and dark (shaded) versions
-BLACK = (0, 0, 0)
-BLUE, BLUE_D = (0, 1, 3), (0, 0, 2)
-RED, RED_D = (3, 0, 0), (2, 0, 0)
-WHITE, WHITE_D = (3, 3, 3), (2, 2, 2)
-GOLD, GOLD_D = (3, 3, 0), (2, 2, 0)
-SHADE = {BLUE: BLUE_D, RED: RED_D, WHITE: WHITE_D, GOLD: GOLD_D}
+BLACK, BLUE, RED, WHITE, GOLD = (0, 0, 0), (0, 0, 1), (1, 0, 0), (1, 1, 1), (1, 1, 0)
 
-# five-point star, 8 x 8 cells of 4 pixels (bit 7 = left)
+MAG = [int(4 * math.sin((k + 0.5) * math.pi / 32) + 0.5) for k in range(16)]     # quarter-wave table, 4 columns of 4 pixels
+
+# five-point star, 8 x 8 cells of 2 pixels (bit 7 = left)
 STAR = [0b00011000, 0b00011000, 0b11111111, 0b01111110, 0b00111100, 0b00111100, 0b01100110, 0b01000010]
 
 
 def wave(hx, frame):
-    """(displacement in blocks 0..4 with 2 = none, dark) for column hx (the RTL computes it one clock ahead)"""
-    t = ((-frame) & 63) >> 1
-    ph = ((hx >> 4) & 31) + t & 31
-    k = (~ph & 7) if (ph >> 3) & 1 else ph & 7
-    mag = 2 if k >= 4 else (1 if k >= 1 else 0)
-    magt = 0 if hx < 192 else ((mag >> 1) if hx < 256 else mag)    # taper: flat below 192 pixels, half amplitude below 256, then full
-    disp = 2 - magt if (ph >> 4) & 1 else 2 + magt
-    dark = bool(((ph >> 3) ^ (ph >> 4)) & 1) and ((ph >> 2) & 1) == ((ph >> 3) & 1) and hx >= 192
-    return disp, dark
+    """displacement in cells, 0..8 with 4 = none, of the 4-pixel column that contains hx"""
+    t = (-frame) & 63
+    ph = ((hx >> 2) + t) & 63
+    k = (~ph & 15) if (ph >> 4) & 1 else ph & 15
+    mag = MAG[k]
+    magt = 0 if hx < 96 else ((mag >> 1) if hx < 128 else mag)    # taper: flat below 96 pixels, half amplitude below 128, then full
+    return 4 - magt if (ph >> 5) & 1 else 4 + magt
 
 
 def flag_pixel(hx, vy, frame):
-    """colour levels (r, g, b) at counter position hx, vy of the given frame"""
-    if hx >= 512:
+    """colour (r, g, b) at counter position hx, vy of the given frame"""
+    if hx >= 256 or vy >= 256:
         return BLACK
-    disp, dark = wave(hx, frame)
-    u = ((vy >> 3) - disp) & 127
-    if (u >> 5) != 0:
+    u = ((vy >> 1) - wave(hx, frame)) & 127
+    if (u >> 6) != 0:
         return BLACK
-    fx, fy = hx >> 3, u & 31
-    a = (~fy & 15) if fy >> 4 else fy & 15
+    fx, fy = hx >> 1, u & 63
+    a = (~fy & 31) if fy >> 5 else fy & 31
     tri = (fx >> 1) < a
-    sun = False
-    if 6 <= fx <= 13 and ((fy >> 2) in (3, 4)):
-        lx = (fx + 2) & 7                                   # local column 0..7 of the sun block fx 6..13
-        ax = (lx & 3) if (lx >> 2) & 1 else (~lx & 3)
-        ay = (~fy & 3) if (fy >> 2) & 1 else (fy & 3)
-        sun = ax + ay <= 4
-    h2, sub = hx >> 2, (vy >> 2) & 1
-    ray_v = h2 in (19, 20) and (9 <= fy <= 10 or 21 <= fy <= 22)
-    ray_h = fx in (3, 4, 15, 16) and ((fy == 15 and sub) or (fy == 16 and not sub))
-    ray_d = fy in (11, 20) and fx in (5, 14)
-    star = False
-    if ((fx >> 2) == 0 and (fy >> 1) in (1, 2, 13, 14)) or ((fx >> 2) == 5 and (fy >> 1) in (7, 8)):
-        row = ((((fy >> 1) & 1) ^ 1) << 2) | ((fy & 1) << 1) | sub
-        star = STAR[row] >> (7 - (((fx & 3) << 1) | ((hx >> 2) & 1))) & 1
-    if sun or star or ray_v or ray_h or ray_d:
-        c = GOLD
-    elif tri:
-        c = WHITE
-    else:
-        c = RED if fy >> 4 else BLUE
-    return SHADE[c] if dark else c
+    gold = False
+    if 1 <= (fx >> 2) <= 8 and (((fy >> 5) ^ (fy >> 4)) & 1):
+        wx, wy = fx - 4, fy - 16
+        dx = wx - 16 if wx >= 16 else 15 - wx
+        dy = wy - 16 if wy >= 16 else 15 - wy
+        sun = dx < 8 and dy < 8 and dx + dy <= 11
+        ray = (dx <= 1 and 10 <= dy <= 13) or (dy <= 1 and 10 <= dx <= 13)
+        diag = dx in (8, 9) and dy in (8, 9)
+        gold = sun or ray or diag
+    if ((fx >> 3) == 0 and (fy >> 2) in (1, 2, 13, 14)) or ((fx >> 3) == 5 and (fy >> 2) in (7, 8)):
+        row = ((((fy >> 2) & 1) ^ 1) << 2) | (fy & 3)
+        gold = gold or bool(STAR[row] >> (7 - (fx & 7)) & 1)
+    if gold:
+        return GOLD
+    if tri:
+        return WHITE
+    return RED if fy >> 5 else BLUE
 
 
 def pins(v):
-    """(hsync, vsync, (r, g, b) levels) from a uo_out value = {hsync, B0, G0, R0, vsync, B1, G1, R1}"""
-    return (v >> 7) & 1, (v >> 3) & 1, (2 * (v & 1) + ((v >> 4) & 1), 2 * ((v >> 1) & 1) + ((v >> 5) & 1), 2 * ((v >> 2) & 1) + ((v >> 6) & 1))
+    """(hsync, vsync, (r, g, b)) from a uo_out value = {hsync, B0, G0, R0, vsync, B1, G1, R1}"""
+    assert ((v >> 4) & 7) == (v & 7), "both bits of each colour must be equal"
+    return (v >> 7) & 1, (v >> 3) & 1, (v & 1, (v >> 1) & 1, (v >> 2) & 1)
 
 
 async def reset(dut):
@@ -127,10 +119,10 @@ async def test_vga_timing_and_flag(dut):
     dut._log.info(f"hsync falls {(hfalls[0] - t0) % H_TOTAL} clocks after the vsync fall (spec {HS_LOW[0]})")
     assert (hfalls[0] - t0) % H_TOTAL == HS_LOW[0], "hsync position relative to the line start"
 
-    # ---- picture: the flag lines of frame F start (131 + j) lines after the vsync fall of frame F - 1
+    # ---- picture: the flag lines of frame F start TO_FRAME lines + j after the vsync fall of frame F - 1
     results = {}
     for frame in (1, 3):                              # the wave moves every second frame
-        base = falls[frame - 1] + 131 * H_TOTAL
+        base = falls[frame - 1] + TO_FRAME * H_TOTAL
         rows, bad = [], 0
         for j in range(FLAG_LINES):
             L = base + j * H_TOTAL
@@ -142,7 +134,7 @@ async def test_vga_timing_and_flag(dut):
                     bad += 1
                     if bad < 6:
                         dut._log.error(f"frame {frame} line {j} hx {hx}: got {rgb}, expected {exp}")
-                if hx < 512:
+                if hx < 256:
                     row.append(rgb)
             rows.append(row)
         assert bad == 0, f"{bad} pixels differ from the specified picture in frame {frame}"
@@ -151,17 +143,18 @@ async def test_vga_timing_and_flag(dut):
 
     # everything outside the flag lines is black
     for frame in (1, 3):
-        base = falls[frame - 1] + 131 * H_TOTAL
+        base = falls[frame - 1] + TO_FRAME * H_TOTAL
         end = base + V_TOTAL * H_TOTAL
         stray = [i for i in range(base + FLAG_LINES * H_TOTAL, min(end, n)) if P[i][2] != BLACK]
         assert not stray, f"colour outside the flag at clock {stray[:3]}"
 
     try:
         from PIL import Image
-        im = Image.new("RGB", (512, FLAG_LINES))
+        im = Image.new("RGB", (640, 480))
         for y, row in enumerate(results[3]):
             for x, (r, g, b) in enumerate(row):
-                im.putpixel((x, y), (85 * r, 85 * g, 85 * b))
+                if y + 168 < 480:
+                    im.putpixel((x + 192, y + 168), (255 * r, 255 * g, 255 * b))
         im.save("flag_frame3.png")
     except ImportError:
         pass
