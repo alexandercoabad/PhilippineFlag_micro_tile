@@ -53,9 +53,9 @@ def flag_pixel(hx, vy, frame):
         wx, wy = fx - 4, fy - 16
         dx = wx - 16 if wx >= 16 else 15 - wx
         dy = wy - 16 if wy >= 16 else 15 - wy
-        sun = dx < 8 and dy < 8 and dx + dy <= 11
-        ray = (dx <= 1 and 10 <= dy <= 13) or (dy <= 1 and 10 <= dx <= 13)
-        diag = dx in (8, 9) and dy in (8, 9)
+        sun = dx < 6 and dy < 6 and dx + dy <= 7
+        ray = (dx == 0 and dy >= 6) or (dy == 0 and dx >= 6)
+        diag = dx >> 1 == dy >> 1 and 2 <= dx >> 1 <= 5
         gold = sun or ray or diag
     if ((fx >> 3) == 0 and (fy >> 2) in (1, 2, 13, 14)) or ((fx >> 3) == 5 and (fy >> 2) in (7, 8)):
         row = ((((fy >> 2) & 1) ^ 1) << 2) | (fy & 3)
