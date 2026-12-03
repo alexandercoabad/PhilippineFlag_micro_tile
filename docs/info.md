@@ -12,13 +12,14 @@ logic are gone. The flag is drawn by a few comparators, **small and finely detai
 
 - the flag is **128 x 64 cells of 2 x 2 pixels** (256 x 128 pixels, centred on the screen: x = 192..447, y about 176..303);
 - blue upper half, red lower half and a white triangle at the hoist (apex 124 pixels from the hoist);
-- a **gold sun at the centroid of the white triangle** (centre 40 pixels from the hoist, on the middle line): a 16-cell octagon
+- a **gold sun at the centroid of the white triangle** (centre 40 pixels from the hoist, on the middle line): a round 14-cell disc
   with **eight rays** (four straight, four diagonal) and **three five-point stars** (16 x 16 pixels, 8 x 8 cells): two in the
   corners of the hoist side and one near the apex;
-- a **wave**: each 4-pixel column moves up or down by up to 4 cells (8 pixels), in steps of one cell (2 pixels), following a sine
-  with one period across the flag that travels to the right by one column per frame (a period in 64 frames). The cloth is flat for
-  the first 96 pixels (so the sun, rays and stars are never distorted), waves with half amplitude for the next 32 pixels and with full
-  amplitude after that. The wave is computed one clock ahead of the pixel, so the column edges have no one-pixel sliver.
+- a **smooth wave**: the cloth is displaced in **single pixels** (up to 8 pixels up or down) in columns only 2 pixels wide, following a
+  sine with one period across the flag that travels to the right by 4 pixels per frame (a period in 64 frames). Neighbouring columns
+  never differ by more than one pixel, so there are no vertical seams. The cloth is flat for the first 96 pixels (so the sun, rays and stars
+  are never distorted); then the amplitude grows by one eighth every 16 pixels up to full amplitude. The wave is computed one clock
+  ahead of the pixel, so the column edges have no one-pixel sliver.
 
 The timing generator counts `hx` = 0..799 and `vy` = 0..524. `hx` = 0 is the left edge of the flag (screen x = 192) and
 `vy` = 0 is screen line 168, so no offset logic is needed; hsync is low for `hx` = 464..559 and vsync for `vy` = 322..323.

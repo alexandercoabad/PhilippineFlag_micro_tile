@@ -4,7 +4,7 @@
 
 Everything is derived from the output pins. After reset the counters start at 0, so the first
 vsync pulse is at a known clock, and the flag lines follow it: `flag_pixel` below is the picture
-specified in docs/info.md (128x64 cells of 2x2 pixels, wave of amplitude 4 cells tapering to the hoist).
+specified in docs/info.md (128x64 cells of 2x2 pixels, wave of amplitude 8 pixels in single-pixel steps, tapering to the hoist).
 """
 
 import math
@@ -22,30 +22,32 @@ TO_FRAME = V_TOTAL - VS_LOW[0]    # lines from the vsync fall to vy = 0 of the n
 
 BLACK, BLUE, RED, WHITE, GOLD = (0, 0, 0), (0, 0, 1), (1, 0, 0), (1, 1, 1), (1, 1, 0)
 
-MAG = [int(4 * math.sin((k + 0.5) * math.pi / 32) + 0.5) for k in range(16)]     # quarter-wave table, 4 columns of 4 pixels
+MAG = [int(8 * math.sin((k + 0.5) * math.pi / 64) + 0.5) for k in range(32)]     # quarter-wave table, 2-pixel columns, amplitude 8 pixels
 
 # five-point star, 8 x 8 cells of 2 pixels (bit 7 = left)
 STAR = [0b00011000, 0b00011000, 0b11111111, 0b01111110, 0b00111100, 0b00111100, 0b01100110, 0b01000010]
 
 
 def wave(hx, frame):
-    """displacement in cells, 0..8 with 4 = none, of the 4-pixel column that contains hx"""
+    """displacement in pixels, 0..16 with 8 = none, of the 2-pixel column that contains hx"""
     t = (-frame) & 63
-    ph = ((hx >> 2) + t) & 63
-    k = (~ph & 15) if (ph >> 4) & 1 else ph & 15
+    ph = ((hx >> 1) + 2 * t) & 127
+    k = (~ph & 31) if (ph >> 5) & 1 else ph & 31
     mag = MAG[k]
-    magt = 0 if hx < 96 else ((mag >> 1) if hx < 128 else mag)    # taper: flat below 96 pixels, half amplitude below 128, then full
-    return 4 - magt if (ph >> 5) & 1 else 4 + magt
+    b = hx >> 4                                   # taper: flat below 96 pixels, then one eighth more per 16 pixels, full from 208
+    tt = 8 if b > 12 else (0 if b < 6 else b - 5)
+    magt = (mag * tt + 4) >> 3
+    return 8 - magt if (ph >> 6) & 1 else 8 + magt
 
 
 def flag_pixel(hx, vy, frame):
     """colour (r, g, b) at counter position hx, vy of the given frame"""
     if hx >= 256 or vy >= 256:
         return BLACK
-    u = ((vy >> 1) - wave(hx, frame)) & 127
-    if (u >> 6) != 0:
+    vp = vy - wave(hx, frame)
+    if vp < 0 or (vp >> 7) != 0:
         return BLACK
-    fx, fy = hx >> 1, u & 63
+    fx, fy = hx >> 1, (vp >> 1) & 63
     a = (~fy & 31) if fy >> 5 else fy & 31
     tri = (fx >> 1) < a
     gold = False
@@ -53,9 +55,10 @@ def flag_pixel(hx, vy, frame):
         wx, wy = fx - 4, fy - 16
         dx = wx - 16 if wx >= 16 else 15 - wx
         dy = wy - 16 if wy >= 16 else 15 - wy
-        sun = dx < 8 and dy < 8 and dx + dy <= 11
-        ray = (dx <= 1 and 10 <= dy <= 13) or (dy <= 1 and 10 <= dx <= 13)
-        diag = dx in (8, 9) and dy in (8, 9)
+        rmax = (6, 6, 6, 5, 4, 3, 2)
+        sun = dy < 7 and dx <= rmax[dy]
+        ray = (dx <= 1 and 7 <= dy <= 10) or (dy <= 1 and 7 <= dx <= 10)
+        diag = abs(dx - dy) <= 1 and (dx >= 5 or dy >= 5) and dx <= 9 and dy <= 9
         gold = sun or ray or diag
     if ((fx >> 3) == 0 and (fy >> 2) in (1, 2, 13, 14)) or ((fx >> 3) == 5 and (fy >> 2) in (7, 8)):
         row = ((((fy >> 2) & 1) ^ 1) << 2) | (fy & 3)
