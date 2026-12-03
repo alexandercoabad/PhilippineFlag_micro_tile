@@ -1,22 +1,22 @@
 /*
- * Copyright (c) 2026 Alexander Co Abad
- * SPDX-License-Identifier: Apache-2.0
+- Copyright (c) 2026 Alexander Co Abad
+- SPDX-License-Identifier: Apache-2.0
  *
- * Philippine flag waving, VGA 640x480 @ 60 Hz, for the Tiny Tapeout micro tile (GF180MCU).
- * A micro tile has clk, rst_n, ui_in[7:0], uo_out[7:0] only (no uio, no ena) and is about 9 % of a 1x2 tile,
- * so the 128x64 bitmap ROM of the original design is replaced by a flag built from a few comparators.
- * The flag is 128 x 64 cells of 2 x 2 pixels (256 x 128 pixels, a quarter of the old 512 x 256 flag, centred on the screen):
- * blue / red field, white triangle, gold sun with eight rays and three five-point stars. Columns of 4 pixels move up and
- * down (up to 4 cells = 8 pixels, one cell steps) with a travelling wave that is flat near the hoist.
- * Built to be small: synchronous reset shared with the counter clears, the frame counter is folded into the wave's column counter,
- * and the wave is not pipelined (no displacement register: the whole picture is computed from hx and registered once at the outputs).
+- Philippine flag waving, VGA 640x480 @ 60 Hz, for the Tiny Tapeout micro tile (GF180MCU).
+- A micro tile has clk, rst_n, ui_in[7:0], uo_out[7:0] only (no uio, no ena) and is about 9 % of a 1x2 tile,
+- so the 128x64 bitmap ROM of the original design is replaced by a flag built from a few comparators.
+- The flag is 128 x 64 cells of 2 x 2 pixels (256 x 128 pixels, a quarter of the old 512 x 256 flag, centred on the screen):
+- blue / red field, white triangle, gold sun with eight rays and three five-point stars. Columns of 4 pixels move up and
+- down (up to 4 cells = 8 pixels, one cell steps) with a travelling wave that is flat near the hoist.
+- Built to be small: synchronous reset shared with the counter clears, the frame counter is folded into the wave's column counter,
+- and the wave is not pipelined (no displacement register: the whole picture is computed from hx and registered once at the outputs).
  *
- * uo_out = {hsync, B, G, R, vsync, B, G, R}  (Tiny VGA PMOD, both bits of each colour equal)
- * ui_in[0] = 1 freezes the wave.
+- uo_out = {hsync, B, G, R, vsync, B, G, R}  (Tiny VGA PMOD, both bits of each colour equal)
+- ui_in[0] = 1 freezes the wave.
  *
- * Counter origin: hx = 0 is the left edge of the flag (screen x = 192), vy = 0 is screen line 168 (the flag's nominal top is
- * at vy = 8, the wave moves it by up to 8 lines either way). hx counts 0..799, hsync is low at hx = 464..559, the visible
- * area is hx = 608..799, 0..447. vy counts 0..524, vsync is low at vy = 322, 323, the visible area is vy = 357..524, 0..311.
+- Counter origin: hx = 0 is the left edge of the flag (screen x = 192), vy = 0 is screen line 168 (the flag's nominal top is
+- at vy = 8, the wave moves it by up to 8 lines either way). hx counts 0..799, hsync is low at hx = 464..559, the visible
+- area is hx = 608..799, 0..447. vy counts 0..524, vsync is low at vy = 322, 323, the visible area is vy = 357..524, 0..311.
  */
 
 `default_nettype none
@@ -97,14 +97,14 @@ module tt_um_alexandercoabad_flag_micro (
     // sun and rays share one 32 x 32 cell window at fx 4..35, fy 16..47 (centre 40 pixels from the hoist, on the middle line: the
     // centroid of the white triangle). dx, dy = distance of the cell from the centre of the window in cells,
     // 0 (the two middle cells) .. 15 (the edge).
-    wire       win = ((fx[6:2] >= 5'd1) & (fx[6:2] <= 5'd8)) & (fy[5] ^ fy[4]);
-    wire [2:0] wxh = fx[4:2] - 3'd1;                   // wx = fx - 4 (0..31) = {wxh, fx[1:0]}
-    wire [3:0] dx  = wxh[2] ? {wxh[1:0], fx[1:0]} : ~{wxh[1:0], fx[1:0]};
-    wire [3:0] dy  = fy[4] ? ~fy[3:0] : fy[3:0];       // wy = fy - 16 = {~fy[4], fy[3:0]}
-    wire       sun = win & ~dx[3] & ~dy[3] & ~(dx[2] & dx[1]) & ~(dy[2] & dy[1]) & (({1'b0, dx[2:0]} + {1'b0, dy[2:0]}) <= 4'd7);   // round disc, 12 cells across
-    wire       ray_s = win & (((dx[3:0] == 4'd0) & (dy[3] | (dy[2] & dy[1]))) |                                     // straight rays, 2 cells wide, from the disc edge to the window edge
-                              ((dy[3:0] == 4'd0) & (dx[3] | (dx[2] & dx[1]))));
-    wire       ray_d = win & (dx[3:1] == dy[3:1]) & (dx[3:1] >= 3'd2) & (dx[3:1] <= 3'd5);
+    wire       win   = ((fx[6:2] >= 5'd1) & (fx[6:2] <= 5'd8)) & (fy[5] ^ fy[4]);
+    wire [2:0] wxh   = fx[4:2] - 3'd1;                 // wx = fx - 4 (0..31) = {wxh, fx[1:0]}
+    wire [3:0] dx    = wxh[2] ? {wxh[1:0], fx[1:0]} : ~{wxh[1:0], fx[1:0]};
+    wire [3:0] dy    = fy[4] ? ~fy[3:0] : fy[3:0];     // wy = fy - 16 = {~fy[4], fy[3:0]}
+    wire       sun   = win & ~dx[3] & ~dy[3] & ~(dx[2] & dx[1]) & ~(dy[2] & dy[1]) & (({1'b0, dx[2:0]} + {1'b0, dy[2:0]}) <= 4'd7);   // round disc, 12 cells across
+    wire       ray_s = win & (((dx[3:0] == 4'd0) & (dy[3] | (dy[2] & dy[1])) & ~(&dy[3:1])) |                        // vertical & horizontal rays, shortened by 1 block (stops at 13)
+                              ((dy[3:0] == 4'd0) & (dx[3] | (dx[2] & dx[1])) & ~(&dx[3:1])));
+    wire       ray_d = win & (dx[3:1] == dy[3:1]) & (dx[3:1] >= 3'd2) & (dx[3:1] <= 3'd4);                            // diagonal rays, shortened by 1 block (stops at 9)
 
     // three five-point stars, 8 x 8 cells. Every window starts on a row = 4 mod 8, so the row cell is {~fy[2], fy[1:0]}:
     // hoist stars at fx 0..7 with fy 4..11 and 52..59 (in the corners), apex star at fx 40..47 with fy 28..35 (middle line)
