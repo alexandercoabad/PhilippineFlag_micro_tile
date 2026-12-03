@@ -34,8 +34,8 @@ def wave(hx, frame):
     ph = ((hx >> 2) + t) & 63
     k = (~ph & 15) if (ph >> 4) & 1 else ph & 15
     mag = MAG[k]
-    # taper: flat below 96 pixels, then the amplitude is limited to 2, 4 pixels (96..127, 128..159) and is free from 160
-    lim = 0 if hx < 96 else 2 if hx < 128 else 4 if hx < 160 else 8
+    # taper: flat below 64 pixels (the sun), then the amplitude is limited to 2, 4 pixels (64..95, 96..127) and is free from 128
+    lim = 0 if hx < 64 else 2 if hx < 96 else 4 if hx < 128 else 8
     magt = min(mag, lim)
     return 8 - magt if (ph >> 5) & 1 else 8 + magt
 

@@ -7,7 +7,7 @@
  * so the 128x64 bitmap ROM of the original design is replaced by a flag built from a few comparators.
  * The flag is 128 x 64 cells of 2 x 2 pixels (256 x 128 pixels, a quarter of the old 512 x 256 flag, centred on the screen):
  * blue / red field, white triangle, gold sun with eight rays and three five-point stars. Columns of 4 pixels move up and
- * down (up to 5 pixels, one pixel steps) with a travelling wave that is flat near the hoist.
+ * down (up to 5 pixels, one pixel steps) with a travelling wave that is flat over the sun.
  * Built to be small: synchronous reset shared with the counter clears, the frame counter is folded into the wave's column counter,
  * and the wave is not pipelined (no displacement register: the whole picture is computed from hx and registered once at the outputs).
  *
@@ -76,11 +76,11 @@ module tt_um_alexandercoabad_flag_micro (
         endcase
     end
 
-    // taper: flat for hx < 96 (sun, rays and the stars stay undistorted), then the amplitude is limited to 2, 4 and 8 pixels in
+    // taper: flat for hx < 64 (the sun and its rays, fx 10..29, stay undistorted; the apex star waves a little), then the amplitude is limited to 2, 4 and 5 pixels in
     // bands of 32 pixels (so the cloth never steps by more than 2 pixels where it is clipped)
-    wire still = ~hx[7] & ~(hx[6] & hx[5]);                // hx < 96
-    wire b1    = ~hx[7] & ~still;                          // 96..127: at most 2 pixels
-    wire b2    = hx[7] & ~hx[6] & ~hx[5];                  // 128..159: at most 4 pixels
+    wire still = ~hx[7] & ~hx[6];                          // hx < 64
+    wire b1    = ~hx[7] & hx[6] & ~hx[5];                  // 64..95: at most 2 pixels
+    wire b2    = ~hx[7] & hx[6] & hx[5];                   // 96..127: at most 4 pixels
     wire c2    = mag[2] | mag[1];                          // mag >= 2
     wire [2:0] magt = still ? 3'd0 :
                       b1    ? {1'b0, c2, ~c2 & mag[0]} :
