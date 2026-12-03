@@ -102,9 +102,9 @@ module tt_um_alexandercoabad_flag_micro (
     wire [3:0] dx  = wxh[2] ? {wxh[1:0], fx[1:0]} : ~{wxh[1:0], fx[1:0]};
     wire [3:0] dy  = fy[4] ? ~fy[3:0] : fy[3:0];       // wy = fy - 16 = {~fy[4], fy[3:0]}
     wire       sun = win & ~dx[3] & ~dy[3] & ~(dx[2] & dx[0]) & ~(dy[2] & dy[0]) & (({1'b0, dx[2:0]} + {1'b0, dy[2:0]}) <= 4'd5);   // round disc, 10 cells across
-    wire       ray_s = win & (((dx[3:0] == 4'd0) & ((dy[3] & ~dy[2]) | (~dy[3] & dy[2] & (dy[1] | dy[0])))) |     // straight rays, 2 cells wide, 5..11, from the disc edge
-                              ((dy[3:0] == 4'd0) & ((dx[3] & ~dx[2]) | (~dx[3] & dx[2] & (dx[1] | dx[0])))));
-    wire       ray_d = win & (dx[3:1] == dy[3:1]) & (dx[3:1] >= 3'd1) & (dx[3:1] <= 3'd4);                       // four diagonal rays (2 x 2 blocks), touching the disc
+    wire       ray_s = win & (((dx[3:0] == 4'd0) & ((dy[3] & ~dy[2] & ~dy[1]) | (~dy[3] & dy[2] & (dy[1] | dy[0])))) |     // straight rays, 2 cells wide, 5..9, from the disc edge
+                              ((dy[3:0] == 4'd0) & ((dx[3] & ~dx[2] & ~dx[1]) | (~dx[3] & dx[2] & (dx[1] | dx[0])))));
+    wire       ray_d = win & (dx[3:1] == dy[3:1]) & ~dx[3] & (dx[2] | dx[1]);                       // four diagonal rays (2 x 2 blocks), touching the disc
 
     // three five-point stars, 8 x 8 cells. Every window starts on a row = 4 mod 8, so the row cell is {~fy[2], fy[1:0]}:
     // hoist stars at fx 0..7 with fy 4..11 and 52..59 (in the corners), apex star at fx 40..47 with fy 28..35 (middle line)
