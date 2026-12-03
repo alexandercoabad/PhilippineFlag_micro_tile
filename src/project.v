@@ -7,7 +7,7 @@
  * so the 128x64 bitmap ROM of the original design is replaced by a flag built from a few comparators.
  * The flag is 128 x 64 cells of 2 x 2 pixels (256 x 128 pixels, a quarter of the old 512 x 256 flag, centred on the screen):
  * blue / red field, white triangle, gold sun with eight rays and three five-point stars. Columns of 4 pixels move up and
- * down (up to 4 cells = 8 pixels, one cell steps) with a travelling wave that is flat near the hoist and grows smoothly towards the free end.
+ * down (up to 4 cells = 8 pixels, one cell steps) with a travelling wave that is flat near the hoist.
  * Built to be small: synchronous reset shared with the counter clears, the frame counter is folded into the wave's column counter,
  * and the wave is not pipelined (no displacement register: the whole picture is computed from hx and registered once at the outputs).
  *
@@ -76,20 +76,10 @@ module tt_um_alexandercoabad_flag_micro (
         endcase
     end
 
-    // taper: flat for hx < 96 (the sun, rays and stars stay undistorted), then a ceiling on the amplitude that rises by one cell every
-    // 32 pixels (hx = 96..223) and is out of the way from hx = 224. The sine and the ceiling both change by at most one cell per column,
-    // so neighbouring columns never differ by more than one cell anywhere on the flag, taper included (no kink in the middle).
-    reg [2:0] lim;
-    always @(*) begin
-        case (hx[7:5])
-            3'd3:       lim = 3'd1;
-            3'd4:       lim = 3'd2;
-            3'd5:       lim = 3'd3;
-            3'd6, 3'd7: lim = 3'd4;
-            default:    lim = 3'd0;
-        endcase
-    end
-    wire [2:0] magt = (mag > lim) ? lim : mag;
+    // taper: flat for hn < 96 (sun, rays and the stars stay undistorted), half amplitude for 96..127, then full
+    wire still = ~hx[7] & ~(hx[6] & hx[5]);
+    wire half  = ~hx[7];
+    wire [2:0] magt = still ? 3'd0 : half ? {1'b0, mag[2:1]} : mag;
     wire [3:0] dsp  = ph[5] ? (4'd4 - {1'b0, magt}) : (4'd4 + {1'b0, magt});   // 0..8, 4 = no displacement
 
     wire [3:0] dsp_r = dsp;                            // not registered: the wave is computed from hx itself, so it is already aligned

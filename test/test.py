@@ -34,8 +34,7 @@ def wave(hx, frame):
     ph = ((hx >> 2) + t) & 63
     k = (~ph & 15) if (ph >> 4) & 1 else ph & 15
     mag = MAG[k]
-    lim = {3: 1, 4: 2, 5: 3}.get(hx >> 5, 4 if hx >> 5 >= 6 else 0)    # taper: flat below 96 pixels, ceiling rising 1 cell per 32 pixels
-    magt = min(mag, lim)
+    magt = 0 if hx < 96 else ((mag >> 1) if hx < 128 else mag)    # taper: flat below 96 pixels, half amplitude below 128, then full
     return 4 - magt if (ph >> 5) & 1 else 4 + magt
 
 

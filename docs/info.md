@@ -17,8 +17,7 @@ logic are gone. The flag is drawn by a few comparators, **small and finely detai
   corners of the hoist side and one near the apex;
 - a **wave**: columns of 4 pixels move up and down by up to 4 cells (8 pixels) in one-cell steps, following a sine with one period across
   the flag that travels to the right by 4 pixels per frame (a period in 64 frames). The cloth is flat for the first 96 pixels (so the sun,
-  rays and stars are never distorted); from there a ceiling on the amplitude rises one cell every 32 pixels (full from 224 pixels on), so
-  neighbouring columns never differ by more than one cell and the middle of the flag has no kink.
+  rays and stars are never distorted), has half amplitude for the next 32 pixels and full amplitude after that.
 
 The timing generator counts `hx` = 0..799 and `vy` = 0..524. `hx` = 0 is the left edge of the flag (screen x = 192) and
 `vy` = 0 is screen line 168, so no offset logic is needed; hsync is low for `hx` = 464..559 and vsync for `vy` = 322..323.
