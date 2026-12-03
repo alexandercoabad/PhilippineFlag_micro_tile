@@ -7,19 +7,11 @@ This is the micro-tile version of the earlier 1x2 design: the bitmap ROM, sine t
 by a small (256 x 128 pixel), finely drawn flag (2-pixel cells) with a sun and rays centred in the white triangle, five-point stars and a smooth travelling wave. A second micro project, the PILIPINAS
 text, is the other half of the original design. Discord: `alexandercoabad_25756`.
 
-<img width="624" height="390" alt="image" src="https://github.com/user-attachments/assets/437898fc-7fda-4a67-93c7-4ec1224d8ea5" />
-
 - [Datasheet](docs/info.md), `src/project.v` (one file, `tt_um_alexandercoabad_flag_micro`)
 - `test/`: `make -B` checks VGA timing and every pixel of two frames against a Python model
 - Estimated size: about 1,960 (yosys/sky130 estimate; the version that failed with 115 % utilisation was 2,670 and the first flag micro tile 1,849). Check the utilisation in the GDS summary.
 
-Link to 3D viewer: https://gds-viewer.tinytapeout.com/?model=https://alexandercoabad.github.io/PhilippineFlag_micro_tile/tinytapeout.oas&pdk=gf180mcuD
-
-<img width="1393" height="629" alt="Screenshot 2026-12-03 at 8 30 57 PM" src="https://github.com/user-attachments/assets/4be923fd-8ebd-44c3-92a5-2a777566ce2e" />
-
-
-
-
+![Flag](docs/flag_preview.png)
 
 ## What is Tiny Tapeout?
 
