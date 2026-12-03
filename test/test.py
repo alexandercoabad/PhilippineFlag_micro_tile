@@ -4,7 +4,7 @@
 
 Everything is derived from the output pins. After reset the counters start at 0, so the first
 vsync pulse is at a known clock, and the flag lines follow it: `flag_pixel` below is the picture
-specified in docs/info.md (128x64 cells of 2x2 pixels, wave of amplitude 6 pixels in single-pixel steps, tapering to the hoist).
+specified in docs/info.md (128x64 cells of 2x2 pixels, wave of amplitude 5 pixels in single-pixel steps, tapering to the hoist).
 """
 
 import math
@@ -22,7 +22,7 @@ TO_FRAME = V_TOTAL - VS_LOW[0]    # lines from the vsync fall to vy = 0 of the n
 
 BLACK, BLUE, RED, WHITE, GOLD = (0, 0, 0), (0, 0, 1), (1, 0, 0), (1, 1, 1), (1, 1, 0)
 
-MAG = [int(6 * math.sin((k + 0.5) * math.pi / 32) + 0.5) for k in range(16)]     # quarter-wave table (pixels), columns of 4 pixels
+MAG = [int(5 * math.sin((k + 0.5) * math.pi / 32) + 0.5) for k in range(16)]     # quarter-wave table (pixels), columns of 4 pixels
 
 # five-point star, 8 x 8 cells of 2 pixels (bit 7 = left)
 STAR = [0b00011000, 0b00011000, 0b11111111, 0b01111110, 0b00111100, 0b00111100, 0b01100110, 0b01000010]

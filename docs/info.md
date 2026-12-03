@@ -15,7 +15,7 @@ logic are gone. The flag is drawn by a few comparators, **small and finely detai
 - a **gold sun at the centroid of the white triangle** (centre 40 pixels from the hoist, on the middle line): a round disc (10 cells across)
   with **eight thin rays** attached to it (four straight, 2 cells wide, four diagonal 2 x 2 blocks) and **three five-point stars** (16 x 16 pixels, 8 x 8 cells): two in the
   corners of the hoist side and one near the apex;
-- a **smooth wave**: columns of 4 pixels move up and down in **single pixels** (up to 6 pixels), following a sine with one period across
+- a **smooth wave**: columns of 4 pixels move up and down in **single pixels** (up to 5 pixels), following a sine with one period across
   the flag that travels to the right by 4 pixels per frame (a period in 64 frames); neighbouring columns differ by at most one pixel.
   The cloth is flat for the first 96 pixels (so the sun, rays and stars are never distorted), then the amplitude is limited to 2 pixels
   (96..127), 4 pixels (128..159) and is free after that.
